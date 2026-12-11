@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Moku 3D Sprite-Stacking Simulator — StickS3</title>
+    <link rel="stylesheet" href="simulator.css">
+    <script src="../assets/moku3d/moku3d_bundle.js" defer></script>
+    <script src="simulator.js" defer></script>
+  </head>
+  <body>
+    <main class="layout">
+      <section class="preview" aria-label="StickS3 3D screen preview">
+        <div class="device" id="device-shell">
+          <div class="device-top-bar">
+            <span class="ir-led" title="IR TX/RX"></span>
+            <span class="mic-hole" title="MEMS Microphone"></span>
+            <span class="usb-badge" id="usb-badge">BAT 86%</span>
+          </div>
+
+          <div class="screen-bezel">
+            <canvas id="screen" width="135" height="240" title="拖拽旋转 3D 视角 · 快速甩动触发摇晃"></canvas>
+          </div>
+
+          <div class="device-controls-row">
+            <button id="device-button" class="device-button" type="button"
+                    aria-label="模拟 KEY1 (按住倾听)">
+              <span>KEY1 · 按住倾听</span>
+            </button>
+          </div>
+
+          <button id="side-button" class="side-button" type="button"
+                  title="KEY2 (单击开心弹跳 / 长按睡觉)"
+                  aria-label="模拟侧边 KEY2">KEY2</button>
+        </div>
+
+        <div class="preview-caption">
+          <p class="actual-size">
+            原生屏幕 <strong>135 × 240</strong>（内部 <code>45 × 80</code> 艺术像素 × <code>3×</code> 整数放大 · 切片总资产仅 <strong>≈4.7 KB</strong>）
+          </p>
+          <p class="drag-hint">提示：直接在屏幕上<strong>拖拽旋转 3D 视角</strong>，或<strong>快速来回甩动鼠标</strong>把墨珠甩飞</p>
+        </div>
+      </section>
+
+      <section class="controls">
+        <header>
+          <p class="eyebrow">STICKS3 · SPRITE-STACKING LIQUID PET</p>
+          <h1>Moku 3D 液态电子宠物</h1>
+          <p class="intro">
+            基于多部件体素切片堆叠（<code>zBuf</code> 共享深度）+ 曲面逆投影五官贴花 + 体积守恒二阶弹簧果冻物理。支持键盘同步敲击、BMI270 六轴姿态/摇晃/倒置仿真与实时麦克风联动。
+          </p>
+        </header>
+
+        <dl class="telemetry">
+          <div><dt>状态</dt><dd id="state-name">LOADING</dd></div>
+          <div><dt>姿态 (Yaw / Pitch)</dt><dd id="pose-readout">0° / 22°</dd></div>
+          <div><dt>果冻形变 (Z × XY)</dt><dd id="jelly-readout">1.00 × 1.00</dd></div>
+          <div><dt>帧率 / 体素负载</dt><dd id="fps">60 FPS</dd></div>
+        </dl>
+
+        <div id="state-buttons" class="state-buttons" aria-label="9种宠物状态"></div>
+
+        <section class="panel" aria-label="BMI270 六轴与硬件交互仿真">
+          <div class="panel-header">
+            <h2>BMI270 姿态 · 物理与外设激励</h2>
+            <div class="quick-actions">
+              <button type="button" id="btn-shake" class="action-btn accent-warn">猛摇机身 (甩出墨珠)</button>
+              <button type="button" id="btn-poke" class="action-btn">Q弹戳一下</button>
+              <button type="button" id="btn-usb" class="action-btn accent-cyan">插入 USB 喂食</button>
+              <button type="button" id="btn-reset-view" class="action-btn">视角复位</button>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <label class="slider-ctrl">
+              <span>水平旋转 <code>Yaw</code></span>
+              <input id="yaw-slider" type="range" min="-180" max="180" step="1" value="12">
+              <output id="yaw-out">12°</output>
+            </label>
+
+            <label class="slider-ctrl">
+              <span>俯仰视角 <code>Pitch</code></span>
+              <input id="pitch-slider" type="range" min="6" max="62" step="1" value="22">
+              <output id="pitch-out">22°</output>
+            </label>
+
+            <label class="slider-ctrl">
+              <span>重力侧倾 <code>Tilt</code></span>
+              <input id="tilt-slider" type="range" min="-45" max="45" step="1" value="0">
+              <output id="tilt-out">0°</output>
+            </label>
+
+            <label class="slider-ctrl">
+              <span>切片拆解 <code>Explode</code></span>
+              <input id="explode-slider" type="range" min="0" max="100" step="1" value="0">
+              <output id="explode-out">0%</output>
+            </label>
+
+            <label class="slider-ctrl">
+              <span>声音能量 <code>RMS</code></span>
+              <input id="voice-slider" type="range" min="0" max="100" step="1" value="0">
+              <output id="voice-out">0%</output>
+            </label>
+          </div>
+
+          <div class="toggles-row">
+            <label class="toggle-chip">
+              <input id="upside-down" type="checkbox">
+              <span>倒拿 StickS3（满 1.8s 滑落晕眩）</span>
+            </label>
+            <label class="toggle-chip">
+              <input id="auto-turntable" type="checkbox">
+              <span>360° 自动转盘展示</span>
+            </label>
+            <label class="toggle-chip">
+              <input id="auto-demo" type="checkbox">
+              <span>9 态自动巡演</span>
+            </label>
+            <label class="toggle-chip">
+              <input id="sfx-toggle" type="checkbox" checked>
+              <span>合成气泡音效</span>
+            </label>
+            <button type="button" id="mic-btn" class="mic-btn">开启真机麦克风联动</button>
+          </div>
+        </section>
+
+        <div class="shortcuts">
+          <span><kbd>任意字母打字</kbd> 触发 WORKING 同步双爪敲全息键盘</span>
+          <span><kbd>按住空格</kbd> LISTENING 竖起雷达耳 + 魂火助燃</span>
+          <span><kbd>1–9</kbd> 切换状态</span>
+          <span><kbd>Shift + S</kbd> 猛摇机身</span>
+        </div>
+
+        <p id="error" class="error" role="alert"></p>
+      </section>
+    </main>
+  </body>
+</html>

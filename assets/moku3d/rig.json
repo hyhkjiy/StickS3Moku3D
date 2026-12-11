@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "bounds": {
+    "w": 38,
+    "l": 50,
+    "h": 42
+  },
+  "center": [
+    18.5,
+    24.5,
+    0.0
+  ],
+  "parts": [
+    {
+      "name": "body",
+      "w": 28,
+      "l": 25,
+      "h": 36,
+      "offset": [
+        5.0,
+        7.0,
+        2.0
+      ],
+      "pivot": [
+        18.5,
+        18.5,
+        1.0
+      ],
+      "axis": null,
+      "slices": "body_slices.png",
+      "voxels": 13190,
+      "normals": "body_normals.png",
+      "materials": "body_materials.png"
+    },
+    {
+      "name": "ear_l",
+      "w": 6,
+      "l": 5,
+      "h": 7,
+      "offset": [
+        10.0,
+        16.0,
+        34.0
+      ],
+      "pivot": [
+        13.4,
+        18.1,
+        33.4
+      ],
+      "axis": "x",
+      "slices": "ear_l_slices.png",
+      "voxels": 148,
+      "normals": "ear_l_normals.png",
+      "materials": "ear_l_materials.png"
+    },
+    {
+      "name": "ear_r",
+      "w": 6,
+      "l": 5,
+      "h": 7,
+      "offset": [
+        22.0,
+        16.0,
+        34.0
+      ],
+      "pivot": [
+        23.6,
+        18.1,
+        33.4
+      ],
+      "axis": "x",
+      "slices": "ear_r_slices.png",
+      "voxels": 148,
+      "normals": "ear_r_normals.png",
+      "materials": "ear_r_materials.png"
+    },
+    {
+      "name": "hand_l",
+      "w": 7,
+      "l": 6,
+      "h": 7,
+      "offset": [
+        6.0,
+        27.0,
+        9.0
+      ],
+      "pivot": [
+        9.5,
+        24.1,
+        16.8
+      ],
+      "axis": "x",
+      "slices": "hand_l_slices.png",
+      "voxels": 151,
+      "normals": "hand_l_normals.png",
+      "materials": "hand_l_materials.png"
+    },
+    {
+      "name": "hand_r",
+      "w": 7,
+      "l": 6,
+      "h": 7,
+      "offset": [
+        25.0,
+        27.0,
+        9.0
+      ],
+      "pivot": [
+        27.5,
+        24.1,
+        16.8
+      ],
+      "axis": "x",
+      "slices": "hand_r_slices.png",
+      "voxels": 151,
+      "normals": "hand_r_normals.png",
+      "materials": "hand_r_materials.png"
+    },
+    {
+      "name": "foot_l",
+      "w": 7,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        6.0,
+        21.0,
+        1.0
+      ],
+      "pivot": [
+        10.1,
+        23.1,
+        2.6
+      ],
+      "axis": "x",
+      "slices": "foot_l_slices.png",
+      "voxels": 111,
+      "normals": "foot_l_normals.png",
+      "materials": "foot_l_materials.png"
+    },
+    {
+      "name": "foot_r",
+      "w": 7,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        25.0,
+        21.0,
+        1.0
+      ],
+      "pivot": [
+        26.9,
+        23.1,
+        2.6
+      ],
+      "axis": "x",
+      "slices": "foot_r_slices.png",
+      "voxels": 111,
+      "normals": "foot_r_normals.png",
+      "materials": "foot_r_materials.png"
+    },
+    {
+      "name": "flame_blue",
+      "w": 6,
+      "l": 4,
+      "h": 9,
+      "offset": [
+        16.0,
+        31.0,
+        9.0
+      ],
+      "pivot": [
+        18.5,
+        32.5,
+        9.0
+      ],
+      "axis": null,
+      "slices": "flame_blue_slices.png",
+      "voxels": 120,
+      "normals": "flame_blue_normals.png",
+      "emissive": "flame_blue_emissive.png",
+      "materials": "flame_blue_materials.png"
+    }
+  ],
+  "decals": [
+    {
+      "name": "face_idle",
+      "w": 22,
+      "h": 14,
+      "origin": [
+        8.379999999999999,
+        28.7,
+        31.0
+      ],
+      "uAxis": [
+        0.92,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        0.0,
+        -0.95
+      ],
+      "emissive": false,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "body",
+      "image": "face_idle_decal.png"
+    }
+  ]
+}
