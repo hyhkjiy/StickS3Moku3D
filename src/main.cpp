@@ -278,9 +278,10 @@ void updateImu(uint32_t now) {
     return;
   }
 
-  if (fabsf(gz)>2) yaw = remainderf(yaw + gz*DEG_TO_RAD*dt, TWO_PI);
-  if (fabsf(gx)>2) pitch = constrain(pitch + gx*DEG_TO_RAD*dt, 0.105f, 1.13f);
-  shear += (constrain(-gz*0.015f,-4.f,4.f)-shear)*0.22f;
+  // K150 portrait, USB at bottom: +X toward USB, +Y right, +Z out of LCD.
+  if (fabsf(gx)>2) yaw = remainderf(yaw + gx*DEG_TO_RAD*dt, TWO_PI);
+  if (fabsf(gy)>2) pitch = constrain(pitch + gy*DEG_TO_RAD*dt, 0.105f, 1.13f);
+  shear += (constrain(-gx*0.015f,-4.f,4.f)-shear)*0.22f;
   const float acceleration = std::sqrt(ax * ax + ay * ay + az * az);
   const float angularVelocity = std::sqrt(gx * gx + gy * gy + gz * gz);
   const bool strongShake = acceleration >= kShakeAccelerationG ||
