@@ -1,34 +1,47 @@
-# StickS3 Moku 3D（Sprite-Stacking 液态电子宠物）
+# StickS3 Moku 3D
 
-从原 `StickS3Demo` 独立拉出的新一代 **3D 液态电子宠物 Moku** 工程，原仓库保持不动。
+Moku 是一只住在 M5Stack StickS3 里的液态电子宠物。转动设备可以看它的侧脸，按住正面按键它会竖耳倾听，摇一摇会把它晃晕。浏览器仿真器和 ESP32-S3 固件都以 **135 × 240 原生像素**绘制。
 
-当前里程碑：**桌面浏览器仿真器跑通**。造型确认后再移植真机固件（`src/` 目前为空）。
+**[打开在线仿真器](https://hyhkjiy.github.io/StickS3Moku3D/simulator/)** · 在屏幕上拖动旋转，按 `1`–`9` 切换表情。
 
-## 核心升级
+![仿真器实录，从左到右依次是待机、倾听、工作、生气和睡眠](assets/design/simulator-states.png)
 
-1. **体量降两个数量级**：原本占 61.7% Flash 的 54 张 `135×240` 整帧 PNG，换成 **10 个 3D 体素切片部件 + 10 张曲面五官贴花**，原始切片与贴花 PNG 合计约 **4.7 KB**。
-2. **`45×80 → 3×` 整数像素管线**：内部 `45×80` 1x 艺术像素共享深度缓冲（`zBuf`），单次外轮廓描边 + Bayer 4×4 有序抖动荧光光晕，再以 `3×` 最近邻放大严丝合缝铺满 StickS3 的 `135×240`。
-3. **体积守恒果冻物理**：竖直挤压 `squashZ` 与横向铺开 `spreadXY = 1/√squashZ` 联动，`SLEEPING` 自然融化成宽软墨饼，`HAPPY` 两段弹跳落地 Q 弹回弹。
-4. **曲面五官贴花**：22×14 像素表达式逐 texel 前向投影到椭球前表面（`bodyShape`），任意 3D 旋转与挤压下眼睛、眼镜、蚊香眼保持像素锐利，背面零穿透。
-5. **共享 `zBuf` 的 3D 特效**：眩晕光环绕着耳朵做真正的前后遮挡公转、甩飞的立体墨珠撞壁回弹并被身体重新吸收、睡眠时漂浮的程序化 `Z`。
-6. **`WORKING` 全息键盘同步敲击**：小键盘逐层 `slice-bloom` 展开并向上倾斜迎向镜头，每次按键交替驱动左/右小爪下压并点亮对应键帽。
+Moku 的身体由 10 个体素切片部件组成。着地时身体压扁、横向铺开；转身时五官沿脸颊曲面收窄。真机通过 BMI270 感知转动和摇晃，利用麦克风的音量与峰值特征响应人声和敲击。
 
-## 快速开始
+<details>
+<summary>查看 Moku 的九态造型设计稿</summary>
+
+![Moku 的九态造型设计稿](assets/design/moku-screen-states-v1.png)
+
+</details>
+
+## 运行在 StickS3 上
+
+安装 PlatformIO，连接 M5Stack StickS3（K150），在仓库根目录运行：
 
 ```sh
-# 1. （可选）重新生成全部 3D 资产与质检图
-python3 tools/build_moku_3d.py
+pio run -e m5stack-sticks3
+pio run -e m5stack-sticks3 -t upload
+pio device monitor -b 115200
+```
 
-# 2. 起静态服务
+固件资产已随仓库提供。重新建模需要 NumPy、Pillow 和提供 `articulate.py` 的 sprite-stacking 工具；运行 `tools/export_firmware.py` 导出表情还需要 Chrome 或 Chromium。
+
+## 本地运行仿真器
+
+```sh
+# 在仓库根目录启动静态服务
 python3 -m http.server 8765
 
-# 3. 浏览器打开
+# 浏览器打开
 #    http://127.0.0.1:8765/simulator/
 ```
 
 无需 npm、构建工具或任何运行时依赖。
 
 ## 交互
+
+真机上轻按一下正面的 KEY1，松手时 Moku 会恢复到启动视角。按住 KEY1 仍可倾听。
 
 | 操作 | 效果 |
 | --- | --- |
@@ -51,10 +64,10 @@ assets/moku3d/           生成的切片条带、法线、自发光、贴花、m
 assets/design/           原始 9 态设计稿
 simulator/               桌面仿真器（index.html / simulator.js / simulator.css）
 reference/               原 Moku 电子宠物固件的 main.cpp，仅作移植参考
-src/ include/            预留真机固件位置
+src/ include/            真机渲染、传感器交互与 Flash 资产
 ```
 
 `assets/moku3d/check.png` 是质检图：上排 8 角度 360° 环视，下排 9 态 `135×240` 预览。每次改模型都应先看它再看浏览器。
 `assets/moku3d/rig_viewer.html` 是 sprite-stacking 的独立部件检视器，可逐个开关部件、拖拽铰链。
 
-移植计划与渲染架构约束见 `AGENTS.md`。
+

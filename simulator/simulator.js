@@ -51,10 +51,11 @@ const autoTurntableChk = document.querySelector("#auto-turntable");
 const autoDemoChk = document.querySelector("#auto-demo");
 const sfxToggleChk = document.querySelector("#sfx-toggle");
 
-// Offscreen 1x art-pixel rasterizer buffers (45 x 80 -> 3x integer upscale = 135 x 240)
-const ART_W = 45;
-const ART_H = 80;
-const SCALE = 3;
+// Offscreen 1x art-pixel rasterizer buffers (135 x 240 native pixels)
+const ART_W = 135;
+const ART_H = 240;
+const MODEL_SCALE = 3;
+const FACE_SAMPLES = 6;
 
 const artCanvas = document.createElement("canvas");
 artCanvas.width = ART_W;
@@ -295,13 +296,13 @@ function loadImage(src) {
   });
 }
 
-function extractImageData(img) {
+function extractImageData(img, samples = 1) {
   const c = document.createElement("canvas");
-  c.width = img.width;
-  c.height = img.height;
+  c.width = img.width * samples;
+  c.height = img.height * samples;
   const g = c.getContext("2d");
-  g.drawImage(img, 0, 0);
-  return g.getImageData(0, 0, img.width, img.height).data;
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return g.getImageData(0, 0, c.width, c.height).data;
 }
 
 async function decodePart(partMeta) {
@@ -421,16 +422,61 @@ async function decodePart(partMeta) {
   };
 }
 
-async function decodeFace(faceMeta) {
-  const img = await loadImage(faceMeta.uri);
-  const raw = extractImageData(img);
-  const n = img.width * img.height;
-  const pixels = new Uint32Array(n);
-  for (let i = 0; i < n; i++) {
-    const pi = i * 4;
-    pixels[i] = raw[pi + 3] > 127 ? packRgba(raw[pi], raw[pi + 1], raw[pi + 2]) : 0;
+function drawFace(faceMeta, name) {
+  const canvas = document.createElement("canvas");
+  const w = canvas.width = faceMeta.w * FACE_SAMPLES;
+  const h = canvas.height = faceMeta.h * FACE_SAMPLES;
+  const g = canvas.getContext("2d");
+  g.scale(FACE_SAMPLES, FACE_SAMPLES);
+  g.lineCap = g.lineJoin = "round";
+  const cream = "#dcc8a6", ink = "#27222a";
+  function oval(x, y, rx, ry, color) {
+    g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    g.fillStyle = color; g.fill();
   }
-  return { w: img.width, h: img.height, pixels };
+  function arc(x, y, bend, width, color) {
+    g.beginPath(); g.moveTo(x - 2.5, y);
+    g.quadraticCurveTo(x, y + bend, x + 2.5, y);
+    g.lineWidth = width; g.strokeStyle = color; g.stroke();
+  }
+  for (const x of [5.4, 16.2]) {
+    if (["happy", "blink", "sleeping"].includes(name) || (name === "waking" && x > 11)) {
+      arc(x, 7.2, name === "happy" ? -3 : name === "blink" ? 0 : 1.7, 0.95, cream);
+      continue;
+    }
+    g.save();
+    if (name === "angry" || name === "sleepy") {
+      const slope = name === "angry" ? (x < 11 ? 1.1 : -1.1) : 0;
+      g.beginPath(); g.moveTo(x-4, 6-slope); g.lineTo(x+4, 6+slope);
+      g.lineTo(x+4, 12); g.lineTo(x-4, 12); g.closePath(); g.clip();
+    }
+    oval(x, 6.9, 2.85, 3.35, cream);
+    const py = name === "listening" ? 6.35 : name === "working" ? 7.4 : 6.75;
+    oval(x+0.1, py, 2.33, 2.63, ink);
+    if (name === "dizzy") {
+      g.beginPath();
+      for (let i=0; i<=48; i++) {
+        const angle=i/5, radius=0.2+i/34;
+        g.lineTo(x+radius*Math.cos(angle), py+radius*Math.sin(angle));
+      }
+      g.strokeStyle=cream; g.lineWidth=0.45; g.stroke();
+    } else oval(x-0.65, py-0.9, 0.58, 0.58, "#fff6de");
+    g.restore();
+    if (name === "working") {
+      g.beginPath(); g.roundRect(x-3.7, 3, 7.4, 8, 1.4);
+      g.strokeStyle="#8498a8"; g.lineWidth=0.65; g.stroke();
+    }
+  }
+  if (name === "working") { g.fillStyle="#8498a8"; g.fillRect(9,6,3.6,0.65); }
+  if (["happy","waking"].includes(name)) arc(10.8,10.5,2,0.65,"#bf867d");
+  if (["dizzy","sleepy"].includes(name)) oval(10.8,11.4,0.8,name === "sleepy" ? 1.4 : 0.65,"#bf867d");
+  const raw=g.getImageData(0,0,w,h).data;
+  const pixels=new Uint32Array(w*h);
+  for (let i=0;i<pixels.length;i++) {
+    const j=i*4;
+    if (raw[j+3]>100) pixels[i]=packRgba(raw[j],raw[j+1],raw[j+2]);
+  }
+  return { w, h, pixels };
 }
 
 // ============================================================================
@@ -752,44 +798,31 @@ function stepPhysics(dt, now) {
  * Front surface Y of the smooth-min metaball body at voxel-space (x, z).
  * Mirrors `_front_y` in tools/build_moku_3d.py so decals sit exactly on the ink surface.
  */
-function frontY(x, z) {
-  const shapes = bundle.bodyShape;
-  let best = -1e9;
-  for (const key of ["belly", "head"]) {
-    const sh = shapes[key];
-    const [cx, cy, cz] = sh.c;
-    const [rx, ry, rz] = sh.r;
-    const a = 1 - ((x - cx) / rx) ** 2 - ((z - cz) / rz) ** 2;
-    if (a <= 0) continue;
-    const y = cy + ry * Math.sqrt(a);
-    if (y > best) best = y;
-  }
-  return best;
-}
-
 /** Bend factor applied to the jelly shear at height `z`. */
 function vzPend(z) {
   return Math.pow(clamp(z / 32.0, 0, 1.35), 1.42);
 }
 
 // ============================================================================
-// Shared-zBuf 3D Sprite-Stacking + Inverse-Mapped Decal Rasterizer (45x80 -> 3x)
+// Shared-zBuf 3D Sprite-Stacking + Inverse-Mapped Decal Rasterizer (135x240 native LCD pixels)
 // ============================================================================
 function splatPoint3D(sx, sy, depth, packedCol, partId, isEmi, fillNeighbors = true) {
-  if (sx < 1 || sx >= ART_W - 1 || sy < 1 || sy >= ART_H - 1) return;
-  const idx = sy * ART_W + sx;
-  if (depth > zBuf[idx]) {
-    zBuf[idx] = depth;
-    buf32[idx] = packedCol;
-    idBuf[idx] = partId;
-    emiBuf[idx] = isEmi;
+  const radius = fillNeighbors ? 2 : 1;
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const distance = dx * dx + dy * dy;
+      if (distance > radius * radius + 1) continue;
+      const x = sx + dx, y = sy + dy;
+      if (x < 1 || x >= ART_W - 1 || y < 1 || y >= ART_H - 1) continue;
+      const idx = y * ART_W + x;
+      const sampleDepth = depth - distance * 0.08;
+      if (sampleDepth <= zBuf[idx]) continue;
+      zBuf[idx] = sampleDepth;
+      buf32[idx] = packedCol;
+      idBuf[idx] = partId;
+      emiBuf[idx] = isEmi;
+    }
   }
-  if (!fillNeighbors) return;
-  const dF = depth - 1.12;
-  if (dF > zBuf[idx - 1]) { zBuf[idx - 1] = dF; buf32[idx - 1] = packedCol; idBuf[idx - 1] = partId; }
-  if (dF > zBuf[idx + 1]) { zBuf[idx + 1] = dF; buf32[idx + 1] = packedCol; idBuf[idx + 1] = partId; }
-  if (dF > zBuf[idx - ART_W]) { zBuf[idx - ART_W] = dF; buf32[idx - ART_W] = packedCol; idBuf[idx - ART_W] = partId; }
-  if (dF > zBuf[idx + ART_W]) { zBuf[idx + ART_W] = dF; buf32[idx + ART_W] = packedCol; idBuf[idx + ART_W] = partId; }
 }
 
 function renderFrame(now) {
@@ -817,17 +850,17 @@ function renderFrame(now) {
 
   // Screen anchor (continuous float until final pixel rounding!)
   const cxScr = ART_W * 0.5 - 0.5;
-  const cyScr = 60.0;
+  const cyScr = 60 * MODEL_SCALE;
 
   // Directional studio light in world space
   const lx = -0.52, ly = 0.48, lz = 0.70;
 
   // 1. Ground contact shadow (shrinks & fades as Moku jumps into the air)
   const shadowScale = spreadXY * clamp(1.0 - sim.jumpZ * 0.025, 0.38, 1.45);
-  const shadowRx = 11.2 * shadowScale;
-  const shadowRy = 9.8 * shadowScale * squash;
+  const shadowRx = 11.2 * MODEL_SCALE * shadowScale;
+  const shadowRy = 9.8 * MODEL_SCALE * shadowScale * squash;
   const shCol = packRgba(2, 3, 5);
-  const syCenter = cyScr + 1.2;
+  const syCenter = cyScr + 1.2 * MODEL_SCALE;
   for (let sy = Math.max(1, Math.floor(syCenter - shadowRy)); sy <= Math.min(ART_H - 2, Math.ceil(syCenter + shadowRy)); sy++) {
     for (let sx = Math.max(1, Math.floor(cxScr - shadowRx)); sx <= Math.min(ART_W - 2, Math.ceil(cxScr + shadowRx)); sx++) {
       const nd2 = ((sx - cxScr) / Math.max(1, shadowRx)) ** 2 + ((sy - syCenter) / Math.max(1, shadowRy)) ** 2;
@@ -945,8 +978,8 @@ function renderFrame(now) {
 
       const wx = ct * vx - stSin * vy;
       const wy = stSin * vx + ct * vy;
-      const sx = Math.round(cxScr + wx);
-      const sy = Math.round(cyScr + wy * squash - vz * lift);
+      const sx = Math.round(cxScr + wx * MODEL_SCALE);
+      const sy = Math.round(cyScr + (wy * squash - vz * lift) * MODEL_SCALE);
       if (sx < 1 || sx >= ART_W - 1 || sy < 1 || sy >= ART_H - 1) continue;
       const depth = wy * lift + vz * squash;
 
@@ -1009,7 +1042,7 @@ function renderFrame(now) {
 
   // 3. Surface-hugging crisp facial decal: forward-splat every texel onto the real ellipsoid
   //    front (exported as bundle.bodyShape), so the face curves with the body and never floats.
-  if (ct > -0.05) {
+  if (ct > -0.65) {
     let faceKey = st;
     if ((st === "idle" || st === "listening") && now < sim.blinkUntil) {
       faceKey = "blink";
@@ -1024,34 +1057,31 @@ function renderFrame(now) {
       const zTopRaw = st === "sleeping" ? bundle.facePlane.zTopSleeping : bundle.facePlane.zTop;
       const faceZTop = zTopRaw * squashZ * explodeGap + sim.jumpZ;
 
-      const topBend = Math.pow(clamp(zTopRaw / 32.0, 0, 1.3), 1.42);
-      const shiftX = sim.shearX * 16.0 * topBend;
-      const shiftY = sim.shearY * 13.0 * topBend;
-
-      for (let v = 0; v < fh; v++) {
-        for (let u = 0; u < fw; u++) {
+      // Wrap a continuous face around the cheeks. The old max(head, belly)
+      // surface has a crease through the eyes wherever the two lobes meet.
+      const radius = 12.4;
+      for (let u = 0; u < fw; u++) {
+        const angle = ((u - (fw - 1) * 0.5) * uScale / FACE_SAMPLES) / radius;
+        const facing = Math.cos(yaw - angle);
+        if (facing <= 0.10) continue;
+        for (let v = 0; v < fh; v++) {
           const texel = face.pixels[v * fw + u];
-          if (texel === 0) continue;
-
-          const lxRaw = (u - (fw - 1) * 0.5) * uScale + sim.gazeX * 0.55;
-          const lzRaw = (faceZTop - v * vScale - sim.jumpZ) / Math.max(0.35, squashZ);
-          const ySurf = frontY(rcx + lxRaw, lzRaw);
-          if (ySurf < -1e8) continue;
-
-          const vx = lxRaw * spreadXY + shiftX * clamp(vzPend(lzRaw), 0, 1.3);
-          const vy = (ySurf - rcy) * spreadXY + 1.35 + shiftY * clamp(lzRaw / 32.0, 0, 1.3);
-          const vz = lzRaw * squashZ * explodeGap + sim.jumpZ;
-
+          if (!texel) continue;
+          const vz = faceZTop - ((v + 0.5) / FACE_SAMPLES - 0.5) * vScale;
+          const lzRaw = (vz - sim.jumpZ) / (squashZ * explodeGap);
+          const bend = vzPend(lzRaw);
+          const vx = radius * Math.sin(angle) * spreadXY + sim.shearX * 16 * bend;
+          const vy = (radius * Math.cos(angle) - 1.5) * spreadXY + sim.shearY * 13 * bend;
           const wx = ct * vx - stSin * vy;
           const wy = stSin * vx + ct * vy;
-          const sx = Math.round(cxScr + wx);
-          const sy = Math.round(cyScr + wy * squash - vz * lift);
+          const sx = Math.round(cxScr + wx * MODEL_SCALE);
+          const sy = Math.round(cyScr + (wy * squash - vz * lift) * MODEL_SCALE);
           if (sx < 1 || sx >= ART_W - 1 || sy < 1 || sy >= ART_H - 1) continue;
 
           const depth = wy * lift + vz * squash + 0.9;
           const idx = sy * ART_W + sx;
-          if (idBuf[idx] !== 0 && depth >= zBuf[idx] - 0.7) {
-            zBuf[idx] = depth;
+          if (idBuf[idx] === 1 || idBuf[idx] === 99) {
+            zBuf[idx] = Math.max(zBuf[idx], depth);
             buf32[idx] = texel;
             idBuf[idx] = 99;
           }
@@ -1064,8 +1094,8 @@ function renderFrame(now) {
   const projectAndSplatFx = (vx, vy, vz, packed, idTag = 90, emi = 1, thick = false) => {
     const wx = ct * vx - stSin * vy;
     const wy = stSin * vx + ct * vy;
-    const sx = Math.round(cxScr + wx);
-    const sy = Math.round(cyScr + wy * squash - vz * lift);
+    const sx = Math.round(cxScr + wx * MODEL_SCALE);
+    const sy = Math.round(cyScr + (wy * squash - vz * lift) * MODEL_SCALE);
     const depth = wy * lift + vz * squash;
     splatPoint3D(sx, sy, depth, packed, idTag, emi, thick);
   };
@@ -1137,10 +1167,17 @@ function renderFrame(now) {
 
   // 5. Single Crisp 1px Outer Silhouette Rim (excludes pure FX tags >= 90 so waves/halos stay clean!)
   const rimCol = packRgba(44, 56, 76);
+  let halfWidth = 0;
+  let top = ART_H, bottom = 0;
   for (let y = 1; y < ART_H - 1; y++) {
     const row = y * ART_W;
     for (let x = 1; x < ART_W - 1; x++) {
       const i = row + x;
+      if (idBuf[i]) {
+        halfWidth = Math.max(halfWidth, Math.abs(x - cxScr));
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
       if (idBuf[i] === 0) {
         const nL = idBuf[i - 1], nR = idBuf[i + 1], nU = idBuf[i - ART_W], nD = idBuf[i + ART_W];
         if (
@@ -1188,10 +1225,14 @@ function renderFrame(now) {
     }
   }
 
-  // 7. Blit 45x80 1x art buffer at exact 3x integer nearest-neighbor scale onto 135x240 StickS3 LCD
+  // 7. Present the native LCD raster with the existing camera framing
   artCtx.putImageData(artImg, 0, 0);
+  // Frame the pet on the art grid, easing back for wide or airborne poses.
+  const zoom = Math.max(1, Math.min(1.2, cxScr / (halfWidth + 2)));
+  const viewW = ART_W / zoom, viewH = ART_H / zoom;
+  const viewY = clamp((ART_H - viewH) / 2, Math.max(0, bottom + 2 - viewH), Math.max(0, top - 2));
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(artCanvas, 0, 0, ART_W, ART_H, 0, 0, ART_W * SCALE, ART_H * SCALE);
+  ctx.drawImage(artCanvas, (ART_W - viewW) / 2, viewY, viewW, viewH, 0, 0, ART_W, ART_H);
 
   // Update telemetry
   poseReadoutEl.textContent = `${Math.round(sim.yawDeg)}° / ${Math.round(sim.pitchDeg)}°`;
@@ -1459,7 +1500,7 @@ async function main() {
         partsMap.set(p.name, await decodePart(p));
       }),
       ...Object.entries(bundle.faces).map(async ([name, meta]) => {
-        facesMap.set(name, await decodeFace(meta));
+        facesMap.set(name, drawFace(meta, name));
       }),
     ]);
 

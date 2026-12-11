@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-SKILL_SCRIPTS = Path("/Users/james/.agents/skills/sprite-stacking/scripts")
+SKILL_SCRIPTS = Path.home() / ".agents/skills/sprite-stacking/scripts"
 sys.path.insert(0, str(SKILL_SCRIPTS))
 
 from articulate import (  # noqa: E402
